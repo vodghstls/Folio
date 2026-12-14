@@ -1,4 +1,5 @@
 # Folio
+A lightweight Chrome extension that makes ChatGPT conversations easier to navigate with interactive outlines, instant jumps, bookmarks, and local caching.
 
 讓每段 ChatGPT 對話都有目錄。點一下 Chrome 工具列的藍色圖示，就能在目前對話中選擇提問、展開回答段落，跳到想看的地方。
 
