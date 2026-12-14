@@ -44,3 +44,9 @@ main button[aria-current="location"]{background:var(--soft);box-shadow:inset 3px
 .moveRow.moving{opacity:.45}
 .orderLink{margin:0 auto 6px;padding:4px 10px;color:inherit;opacity:.68;font-size:12px;border-radius:5px}.orderLink:hover,.orderLink:focus-visible{opacity:1;text-decoration:underline}
 .cacheTools{display:flex;gap:10px;align-items:center;padding:12px 0;font-size:12px;border-bottom:1px solid var(--line)}.cacheTools button{flex:none;color:var(--accent);background:var(--soft);padding:6px 9px;border-radius:7px}
+input[type=checkbox]{flex:none}
+#language{font-size:13px;padding:7px 10px}
+header:has(+section:not([hidden])) #gear{margin-left:auto;font-size:14px;color:var(--accent)}
+:lang(en) #full{white-space:nowrap}
+body:lang(en){width:410px}
+body:lang(en) main{max-height:324px}

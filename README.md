@@ -17,18 +17,18 @@ To update manually, replace the files in the same folder, click **Reload** on Fo
 
 ### Using Folio
 
-The extension interface uses Traditional Chinese. The labels below match the controls in Folio.
+Open **⚙ → Language** to choose **Use browser language** (default), **English**, or **繁體中文**. Chinese browser locales use Traditional Chinese. All other locales use English. Changes take effect immediately and are saved on this device. Prompts, answers, and custom titles stay in their original language.
 
-- **Find a prompt.** Click a prompt to jump to the original message. If older prompts are missing, select **掃描整段** (scan the full conversation). Let Folio scroll through the chat and return to your starting position.
-- **Navigate a long answer.** Open settings with the gear icon and enable **回答段落目錄** (answer outline). Click the arrow beside a prompt and choose a section. Enable **記住目錄位置與展開狀態** to keep your place and leave sections expanded when you reopen Folio.
+- **Find a prompt.** Click a prompt to jump to the original message. If older prompts are missing, select **Scan chat**. Let Folio scroll through the chat and return to your starting position.
+- **Navigate a long answer.** Open settings with the gear icon and enable **Answer outline**. Click the arrow beside a prompt and choose a section. Enable **Remember position and expanded sections** to keep your place and leave sections expanded when you reopen Folio.
 - **Organize study material.** Turn on bookmarks, study status, custom titles, chapter groups, image thumbnails, or PDF filtering. You can reorder features at the bottom of settings.
-- **Open the outline faster.** Enable **對話快取** (conversation cache) to see the saved outline while Folio checks for newly loaded messages. If the outline is out of date, click ↻ or scan again.
+- **Open the outline faster.** Enable **Conversation cache** to see the saved outline while Folio checks for newly loaded messages. If the outline is out of date, click ↻ or scan again.
 
 ### Data and permissions
 
 Folio reads messages in the active tab on chatgpt.com using Chrome’s `activeTab`, `scripting`, and `storage` permissions. No API key is required. Settings, bookmarks, and reading history stay on your device. The optional cache stores prompt text, section headings, message locations, and available thumbnails. Anyone sharing your Chrome profile may be able to see this data.
 
-Turning off caching leaves saved outlines on your device. To delete them, select **清除快取** (clear cache) in settings. Your bookmarks and preferences are preserved.
+Turning off caching leaves saved outlines on your device. To delete them, select **Clear cache** in settings. Your bookmarks and preferences are preserved.
 
 ### Known limitations
 
@@ -52,6 +52,8 @@ Folio is an independent Chrome extension and is not affiliated with OpenAI.
 手動更新時，請把檔案覆蓋到原資料夾，在擴充功能頁面按重新載入，再重新整理 ChatGPT。
 
 ### 使用
+
+在 **⚙ → 語言** 選擇「跟隨瀏覽器」（預設）、English 或繁體中文。跟隨瀏覽器時，中文瀏覽器會顯示繁體中文，其他語言則顯示英文。切換會立即生效並儲存在本機，提問、回答和自訂標題都會保留原文。
 
 - **找回原文**　點提問跳到原文。長對話若有遺漏，按「掃描整段」，等待網頁自動捲動並回到原處。
 - **閱讀長回答**　在齒輪設定開啟「回答段落目錄」，點提問左側箭頭，再選章節。開啟「記住目錄位置與展開狀態」可接續上次的進度。

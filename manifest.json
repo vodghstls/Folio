@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Folio",
   "version": "1.0.0",
-  "description": "為 ChatGPT 長對話建立目錄，快速跳到提問與回答段落。",
+  "description": "__MSG_description__",
   "permissions": [
     "activeTab",
     "scripting",
@@ -28,5 +28,6 @@
   ],
   "background": {
     "service_worker": "worker.js"
-  }
+  },
+  "default_locale": "en"
 }

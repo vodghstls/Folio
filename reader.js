@@ -31,7 +31,7 @@ async function collect(target,settings){
   const rest=normalize(copy.textContent)
   const photo=!!copy.querySelector('img:not([alt*="pdf" i]),video,canvas')
   const pure=name(rest)||found&&meta.test(rest)
-  return {pdfOnly:!!(pure&&!photo),pdfCaption:found?(pure&&photo?'（照片）':!pure&&rest?rest:''):''}
+  return {pdfOnly:!!(pure&&!photo),photoOnly:!!(found&&pure&&photo),pdfCaption:found?(pure&&photo?'（照片）':!pure&&rest?rest:''):''}
  }
  function pdfOnly(r){return pdfInfo(r).pdfOnly}
  try{
@@ -62,7 +62,7 @@ async function collect(target,settings){
     }
     if(!q&&!box.querySelector('img,video,canvas'))continue
     seen.add(key)
-    rows.push({node:box,q:q||'（附件）',id:box.closest('[data-message-id]')?.dataset.messageId||box.querySelector('[data-message-id]')?.dataset.messageId||group?.dataset.testid||''})
+    rows.push({node:box,attachmentOnly:!q,q:q||'（附件）',id:box.closest('[data-message-id]')?.dataset.messageId||box.querySelector('[data-message-id]')?.dataset.messageId||group?.dataset.testid||''})
    }
       const elements=root.querySelectorAll('*')
    const room=root
@@ -532,14 +532,14 @@ async function collect(target,settings){
   const outline=opts.outline?parts(row).map(({title,index,y})=>({title,index,y})):[]
   const imgs=pictures(node)
   const time=opts.time&&(node.closest('[data-turn],article')||node).querySelector('time,[data-timestamp]')
-  return {q,id,...pdfInfo(row),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
+  return {q,id,attachmentOnly:row.attachmentOnly,...pdfInfo(row),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
  }
  function turnSelector(){return 'article,[data-turn],[data-message-author-role],[data-testid^="conversation-turn-"]'}
  }catch(e){
   if(target?.part)return false
   if(target?.expand)return {fault:'A3 · '+e.name+' '+e.message.slice(0,80)}
   const nodes=Array.from(document.querySelectorAll('[data-message-author-role="user"],.user-message-bubble,[data-turn="user"]')).filter(n=>!n.parentElement?.closest('[data-message-author-role="user"],.user-message-bubble,[data-turn="user"]'))
-  const rows=nodes.map(node=>{const q=node.textContent.trim()||'（附件）';return {q,id:'',...pdfInfo({node,q})}})
+  const rows=nodes.map(node=>{const q=node.textContent.trim()||'（附件）';return {q,id:'',attachmentOnly:!node.textContent.trim(),...pdfInfo({node,q})}})
   if(target){
    const n=nodes.filter((_,i)=>rows[i].q===target.q)[target.occurrence]
    if(!n||target.path!==location.pathname)return false

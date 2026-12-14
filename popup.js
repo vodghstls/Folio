@@ -10,20 +10,20 @@ async function load(deep=false,force=false,noCache=false){
  data=null;bar.replaceChildren();retry.disabled=true
  list.replaceChildren()
  count.textContent=''
- note.textContent=o.cache&&!deep&&!force?'':'正在讀取對話…'
+ note.textContent=o.cache&&!deep&&!force?'':tr('正在讀取對話…')
  try{
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
   if(!/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(tab.url||'')){
-   note.textContent='請在 Chrome 開啟 chatgpt.com 的對話，再點 Folio。'
+   note.textContent=tr('請在 Chrome 開啟 chatgpt.com 的對話，再點 Folio。')
    return
   }
   activeTab=tab.id
   if(deep){
-   fullButton.textContent='停止'
-   note.textContent='正在載入最早的訊息，請暫停捲動…'
+   fullButton.textContent=tr('停止')
+   note.textContent=tr('正在載入最早的訊息，請暫停捲動…')
    statusTimer=setInterval(async()=>{
     const j=await status(false).catch(()=>null)
-    if(j?.count!=null&&statusTimer)note.textContent='掃描中 '+j.percent+'% · 已找到 '+j.count+' 則'
+    if(j?.count!=null&&statusTimer)note.textContent=tr('掃描中 {0}% · 已找到 {1} 則',j.percent,j.count)
    },450)
   }
   async function run(arg){
@@ -35,28 +35,28 @@ async function load(deep=false,force=false,noCache=false){
      result=response?.result
     }catch(e){
      const denied=/cannot access contents|permission|host access/i.test(e.message)
-     throw Error(denied?'F10 · Chrome 拒絕存取，請允許 Folio 在 chatgpt.com 執行。':'F11 · '+e.message.slice(0,130))
+     throw Error(denied?tr('F10 · Chrome 拒絕存取，請允許 Folio 在 chatgpt.com 執行。'):'F11 · '+e.message.slice(0,130))
     }
    }
-   if(result==null)throw Error('F14 · 分頁未回應，請重新整理 ChatGPT。')
-   if(result.fault)throw Error(result.fault)
+   if(result==null)throw Error(tr('F14 · 分頁未回應，請重新整理 ChatGPT。'))
+   if(result.fault)throw Error(tr(result.fault))
    return result
   }
   const address=new URL(tab.url).pathname
   const cached=!deep&&!force&&!noCache&&await directoryCache.read(address).catch(()=>null)
-  if(!cached&&!deep)note.textContent='正在讀取對話…'
+  if(!cached&&!deep)note.textContent=tr('正在讀取對話…')
   let result=cached||await run(deep?{full:true}:force?{force:true}:null)
   for(let i=0;result.changed&&i<3;i++)result=await run(null)
-  if(result.changed)throw Error('對話正在切換，請按重新讀取。')
+  if(result.changed)throw Error(tr('對話正在切換，請按重新讀取。'))
   async function present(result,background=false){
   const {rows,path,partial,turns,info}=result
   if(!rows.length){
-   note.textContent=turns?'頁面有對話區塊，但無法辨識你的訊息（F03）。請重新整理分頁後再試。':'找不到對話區塊（F02）。請確認已開啟有訊息的對話。'
+   note.textContent=turns?tr('頁面有對話區塊，但無法辨識你的訊息（F03）。請重新整理分頁後再試。'):tr('找不到對話區塊（F02）。請確認已開啟有訊息的對話。')
    note.textContent+=' '+info
    return
   }
-  count.textContent=rows.length+' 則'
-  note.textContent=result.needsOutline?'請再掃描整段，補齊回答段落。':result.needsMedia?'請再掃描整段，補齊先前未讀取的附圖。':partial?'清單可能不完整，可再掃描整段。':result.scanned?'已掃描頁面可載入的訊息。':''
+  count.textContent=tr('{0} 則',rows.length)
+  note.textContent=result.needsOutline?tr('請再掃描整段，補齊回答段落。'):result.needsMedia?tr('請再掃描整段，補齊先前未讀取的附圖。'):partial?tr('清單可能不完整，可再掃描整段。'):result.scanned?tr('已掃描頁面可載入的訊息。'):''
   const seen=new Map()
   const key='tags'+path
   const tags=background?data.tags:(await chrome.storage.local.get(key))[key]||{}
@@ -87,7 +87,7 @@ async function load(deep=false,force=false,noCache=false){
   }
   await present(result)
   if(!cached){
-   if(!noCache&&result.rows?.length&&(!deep||!result.partial))await directoryCache.write(result,epoch).catch(()=>{note.textContent='快取空間不足，請在設定中清除快取。'})
+   if(!noCache&&result.rows?.length&&(!deep||!result.partial))await directoryCache.write(result,epoch).catch(()=>{note.textContent=tr('快取空間不足，請在設定中清除快取。')})
   }else{
    const owner=data
    const known=cached.rows.map(({id,q,y},i)=>({id,q,y,i}))
@@ -126,10 +126,10 @@ async function load(deep=false,force=false,noCache=false){
      }
      await directoryCache.write(merged,epoch)
     }
-   }).catch(()=>{if(rev===revision)note.textContent='目前顯示快取，按 ↻ 可更新。'})
+   }).catch(()=>{if(rev===revision)note.textContent=tr('目前顯示快取，按 ↻ 可更新。')})
   }
  }catch(e){note.textContent=e.message}
- finally{clearInterval(statusTimer);statusTimer=null;fullButton.textContent='掃描整段';fullButton.disabled=gear.disabled=retry.disabled=false}
+ finally{clearInterval(statusTimer);statusTimer=null;fullButton.textContent=tr('掃描整段');fullButton.disabled=gear.disabled=retry.disabled=false}
 }
 const $=s=>document.querySelector(s),bar=$('#bar'),panel=$('section'),gear=$('#gear')
 let data,o={},star=false,pics=false,query='',reverse=false,search=false
@@ -154,15 +154,29 @@ try{Object.assign(groups,JSON.parse(localStorage.getItem('settingsGroups')||'{}'
 function settings(edit=false,focusKey=null){
  const scroll=panel.scrollTop
  panel.replaceChildren()
+ if(!edit){
+  const language=add(add(panel,'label',tr('語言')),'select')
+  language.id='language'
+  for(const [value,label] of [['auto',tr('跟隨瀏覽器')],['en','English'],['zh-TW','繁體中文']]){
+   add(language,'option',label).value=value
+  }
+  language.value=localStorage.getItem('language')||'auto'
+  language.onchange=()=>{
+   localStorage.setItem('language',language.value)
+   applyLanguage()
+   settings()
+   panel.querySelector('#language').focus({preventScroll:true})
+  }
+ }
  if(edit){
   const top=add(panel,'div');top.className='arrange'
-  add(top,'b','拖曳或按箭頭')
-  btn(top,'恢復預設順序',()=>{
+  add(top,'b',tr('拖曳或按箭頭'))
+  btn(top,tr('恢復預設順序'),()=>{
    order=original.slice();groups={...defaults}
    localStorage.removeItem('settingsOrder');localStorage.removeItem('settingsGroups')
    settings(true);panel.scrollTop=0
   })
-  btn(top,'完成排序',()=>{settings();panel.scrollTop=0})
+  btn(top,tr('完成排序'),()=>{settings();panel.scrollTop=0})
  }
  order=sections.flatMap(([h])=>order.filter(k=>groups[k]===h))
  function move(k,to){
@@ -175,8 +189,8 @@ function settings(edit=false,focusKey=null){
   settings(true,k)
  }
  for(const [i,k] of order.entries()){
-  const title=titles[k]
-  if(!i||groups[k]!==groups[order[i-1]])add(panel,'h4',groups[k])
+  const title=tr(titles[k])
+  if(!i||groups[k]!==groups[order[i-1]])add(panel,'h4',tr(groups[k]))
   if(!edit){
    const field=add(add(panel,'label',title),'input')
    field.type='checkbox';field.checked=!!o[k];field.id=k
@@ -188,7 +202,7 @@ function settings(edit=false,focusKey=null){
   for(const d of [-1,1]){
    const arrow=btn(row,d<0?'↑':'↓',()=>move(k,i+d))
    arrow.disabled=i+d<0||i+d>=order.length
-   arrow.ariaLabel=(d<0?'上移':'下移')+title
+   arrow.ariaLabel=(d<0?tr('上移'):tr('下移'))+title
   }
   row.draggable=true
   row.ondragstart=e=>{e.dataTransfer.setData('text/plain',k);row.classList.add('moving')}
@@ -203,15 +217,15 @@ function settings(edit=false,focusKey=null){
  }
  if(!edit){
   const tools=add(panel,'div');tools.className='cacheTools'
-  add(tools,'div','快取只儲存在本機。關閉後停止使用，已存資料可另行清除。')
-  const clear=btn(tools,'清除快取',async()=>{
+  add(tools,'div',tr('快取只儲存在本機。關閉後停止使用，已存資料可另行清除。'))
+  const clear=btn(tools,tr('清除快取'),async()=>{
    clear.disabled=true
-   try{await directoryCache.clear();clear.textContent='已清除';panel.cleared=true}
-   catch{clear.textContent='清除失敗，請重試';clear.disabled=false}
+   try{await directoryCache.clear();clear.textContent=tr('已清除');panel.cleared=true}
+   catch{clear.textContent=tr('清除失敗，請重試');clear.disabled=false}
   })
  }
- if(!edit)add(panel,'p','設定自動儲存在本機。關閉功能會保留已建立的標記。')
- if(!edit)btn(panel,'調整順序',()=>{settings(true);panel.scrollTop=0}).className='orderLink'
+ if(!edit)add(panel,'p',tr('設定自動儲存在本機。關閉功能會保留已建立的標記。'))
+ if(!edit)btn(panel,tr('調整順序'),()=>{settings(true);panel.scrollTop=0}).className='orderLink'
  panel.scrollTop=scroll
  if(focusKey){
   const row=panel.querySelector('[data-key="'+focusKey+'"]')
@@ -242,27 +256,27 @@ gear.onclick=()=>{
  if(panel.hidden)remember()
  panel.hidden=!panel.hidden
  for(const el of [list,bar,note,retry,count,fullButton])el.hidden=!panel.hidden
- gear.textContent=panel.hidden?'⚙':'完成'
+ gear.textContent='⚙';applyLanguage()
  if(panel.hidden){star=pics=reverse=search=false;query='';load(false,false,!!panel.cleared);panel.cleared=false}
  else {settings();panel.scrollTop=0}
 }
 async function go(arg,place){
  if(list.inert)return
  list.inert=true
- note.textContent='正在定位原文，捲動對話可停止。' 
+ note.textContent=tr('正在定位原文，捲動對話可停止。')
  try{if(await data.run(arg)){remember(place);window.close()}
- else note.textContent='未能確認原文位置，請再掃描整段。'}catch(e){note.textContent=e.message}finally{list.inert=false}
+ else note.textContent=tr('未能確認原文位置，請再掃描整段。')}catch(e){note.textContent=e.message}finally{list.inert=false}
 }
 function draw(){
  if(!data)return
  bar.replaceChildren()
- if(o.fav)btn(bar,'★ 收藏',()=>{star=!star;draw()},star)
- if(o.images)btn(bar,'附圖',()=>{pics=!pics;draw()},pics)
- if(o.sort)btn(bar,reverse?'最新在前':'最早在前',()=>{reverse=!reverse;draw()})
- if(o.back&&data.back)btn(bar,'↩ 返回',()=>go({path:data.path,back:true}))
+ if(o.fav)btn(bar,tr('★ 收藏'),()=>{star=!star;draw()},star)
+ if(o.images)btn(bar,tr('附圖'),()=>{pics=!pics;draw()},pics)
+ if(o.sort)btn(bar,reverse?tr('最新在前'):tr('最早在前'),()=>{reverse=!reverse;draw()})
+ if(o.back&&data.back)btn(bar,tr('↩ 返回'),()=>go({path:data.path,back:true}))
  if(o.search){
-  btn(bar,'搜尋',()=>{search=!search;query='';draw()},search)
-  if(search){const field=add(bar,'input');field.placeholder='搜尋原文或標題';field.value=query;field.focus()
+  btn(bar,tr('搜尋'),()=>{search=!search;query='';draw()},search)
+  if(search){const field=add(bar,'input');field.placeholder=tr('搜尋原文或標題');field.value=query;field.focus()
    field.oninput=()=>{query=field.value;render()}}
  }
  render()
@@ -277,13 +291,15 @@ function render(){
  let group='',parent=list,total=0
  for(const r of reverse?[...rows].reverse():rows){
   if(o.hidePdf&&r.pdfOnly)continue
-  const t=r.tag,title=o.title&&t.title||o.hidePdf&&r.pdfCaption||r.q
+  const prompt=r.attachmentOnly?tr('（附件）'):r.q
+  const caption=r.photoOnly?tr('（照片）'):r.pdfCaption
+  const t=r.tag,title=o.title&&t.title||o.hidePdf&&caption||prompt
   if(star&&!t.fav||pics&&!r.pic||!(title+' '+r.q).toLowerCase().includes(query.trim().toLowerCase()))continue
   total++
   if(o.chapter&&group!==r.group){
    group=r.group;parent=add(list,'details');parent.open=!o.remember||!view.closed[r.key];const chapter=parent
    chapter.ontoggle=()=>{if(o.remember&&chapter.isConnected){view.closed[r.key]=!chapter.open;remember()}}
-   add(parent,'summary',group||'未分組')
+   add(parent,'summary',group||tr('未分組'))
   }
   const a=add(parent,'article')
   if(o.highlight&&data.current===r.i)a.className='current'
@@ -311,36 +327,36 @@ function render(){
     reading=true
     const prior=list.scrollTop
     const owner=data
-    if(!poll&&!r.outline?.length){tree.replaceChildren();hint('正在讀取回答…')}
+    if(!poll&&!r.outline?.length){tree.replaceChildren();hint(tr('正在讀取回答…'))}
     try{
      const result=await owner.run({...dest,expand:true})
      if(owner!==data||!tree.isConnected)return
      tree.replaceChildren()
      if(result?.generating){
-      hint('回答生成中…')
+      hint(tr('回答生成中…'))
       setTimeout(()=>refresh(true),1800)
      }else if(result?.outline?.length){
       if(!r.outline||result.outline.length>=r.outline.length)r.outline=result.outline
       if(o.cache&&panel.hidden)directoryCache.write(owner).catch(()=>{})
       if(result.short&&r.outline.length===1){
-       const line=hint('此回答無需分段')
-       btn(line,'前往回答',()=>go({...dest,part:r.outline[0]},r.key+'.0'))
+       const line=hint(tr('此回答無需分段'))
+       btn(line,tr('前往回答'),()=>go({...dest,part:r.outline[0]},r.key+'.0'))
       }else showParts()
      }else throw Error()
     }catch{
      tree.replaceChildren()
      if(r.outline?.length)showParts()
      else{
-      const line=hint('暫時無法讀取回答')
-      btn(line,'↻ 重新讀取',()=>refresh())
-      btn(line,'掃描整段',()=>load(true))
+      const line=hint(tr('暫時無法讀取回答'))
+      btn(line,tr('↻ 重新讀取'),()=>refresh())
+      btn(line,tr('掃描整段'),()=>load(true))
      }
     }finally{
      reading=false
      if(owner===data&&tree.isConnected&&!tree.hidden)list.scrollTop=prior
     }
    }
-   toggle.className='expand';toggle.setAttribute('aria-label','回答段落目錄');toggle.setAttribute('aria-expanded','false')
+   toggle.className='expand';toggle.setAttribute('aria-label',tr('回答段落目錄'));toggle.setAttribute('aria-expanded','false')
    function showParts(){
    tree.replaceChildren()
    r.outline.forEach((part,j)=>{
@@ -359,19 +375,19 @@ function render(){
   add(b,'b',String(r.i+1).padStart(2,'0'))
   if((o.thumb||pics)&&r.pic){
    const strip=add(a,'div');strip.className='photos'
-   if(!r.thumbs?.length)add(strip,'small','縮圖尚未載入，點題目查看原圖')
+   if(!r.thumbs?.length)add(strip,'small',tr('縮圖尚未載入，點題目查看原圖'))
    for(const src of r.thumbs||[]){
     const image=add(strip,'img')
-    image.alt='附圖';image.referrerPolicy='no-referrer'
-    image.onerror=()=>image.replaceWith(document.createTextNode('縮圖不可用，點題目查看原圖'))
+    image.alt=tr('附圖');image.referrerPolicy='no-referrer'
+    image.onerror=()=>image.replaceWith(document.createTextNode(tr('縮圖不可用，點題目查看原圖')))
     image.onclick=()=>image.classList.toggle('large')
     image.src=src
    }
   }
-  add(b,'span',title);b.title=r.q
+  add(b,'span',title);b.title=prompt
   if(o.time){
    const d=new Date(/^\d+$/.test(r.time)?Number(r.time)*(r.time.length<=10?1000:1):r.time)
-   add(a,'time',!r.time?'時間未提供':isNaN(d)?r.time:d.toLocaleString('zh-TW'))
+   add(a,'time',!r.time?tr('時間未提供'):isNaN(d)?r.time:d.toLocaleString(locale))
   }
   const nav=add(a,'nav')
   async function save(k,v){
@@ -382,14 +398,14 @@ function render(){
    for(const item of rows){if(item.tag.chapter)g=item.tag.chapter;item.group=g}
    render()
   }
-  if(o.fav)btn(nav,t.fav?'★ 已收藏':'☆ 收藏',()=>save('fav',!t.fav))
-  if(o.copy)btn(nav,'複製',async e=>{
+  if(o.fav)btn(nav,t.fav?tr('★ 已收藏'):tr('☆ 收藏'),()=>save('fav',!t.fav))
+  if(o.copy)btn(nav,tr('複製'),async e=>{
    const button=e.currentTarget
-   try{await navigator.clipboard.writeText(r.q);button.textContent='已複製'}catch{button.textContent='複製失敗'}
+   try{await navigator.clipboard.writeText(r.q);button.textContent=tr('已複製')}catch{button.textContent=tr('複製失敗')}
   })
   if(o.status){
-   const select=add(nav,'select');select.ariaLabel='學習狀態'
-   for(const s of ['未標記','🟢 已理解','🟡 需複習','🔴 還不會'])add(select,'option',s)
+   const select=add(nav,'select');select.ariaLabel=tr('學習狀態')
+   for(const s of ['未標記','🟢 已理解','🟡 需複習','🔴 還不會'])add(select,'option',tr(s)).value=s
    select.value=t.status||'未標記';select.onchange=()=>save('status',select.value)
   }
   function edit(k,caption,hint){
@@ -397,17 +413,17 @@ function render(){
     nav.replaceChildren()
     const input=add(nav,'input');input.value=t[k]||'';input.placeholder=hint;input.focus()
     const commit=()=>save(k,input.value.trim())
-    btn(nav,'儲存',commit);btn(nav,'取消',render)
+    btn(nav,tr('儲存'),commit);btn(nav,tr('取消'),render)
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)commit()}
    })
   }
-  if(o.title)edit('title','標題','留白恢復原文')
-  if(o.chapter)edit('chapter','章節','從這題起分組，留白取消分界')
+  if(o.title)edit('title',tr('標題'),tr('留白恢復原文'))
+  if(o.chapter)edit('chapter',tr('章節'),tr('從這題起分組，留白取消分界'))
  }
- count.textContent=total+' 則'
- if(!total)add(list,'p',o.hidePdf&&rows.every(r=>r.pdfOnly)?'這段對話只有 PDF 訊息，可在設定中取消隱藏。':'沒有符合條件的項目。')
+ count.textContent=tr('{0} 則',total)
+ if(!total)add(list,'p',o.hidePdf&&rows.every(r=>r.pdfOnly)?tr('這段對話只有 PDF 訊息，可在設定中取消隱藏。'):tr('沒有符合條件的項目。'))
  list.scrollTop=scroll
 }
 retry.onclick=()=>load(false,true)
 fullButton.onclick=()=>{if(statusTimer)status(true).catch(()=>{});else load(true)}
-chrome.storage.local.get('options').then(d=>{o=d.options||{};load()})
+chrome.storage.local.get('options').then(d=>{o=d.options||{};applyLanguage();load()})
