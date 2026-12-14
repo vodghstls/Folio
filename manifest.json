@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Folio",
   "version": "1.0.0",
-  "description": "__MSG_description__",
+  "description": "Browse ChatGPT prompts and jump to answer sections. 快速跳到 ChatGPT 提問與回答段落。",
   "permissions": [
     "activeTab",
     "scripting",
@@ -28,6 +28,5 @@
   ],
   "background": {
     "service_worker": "worker.js"
-  },
-  "default_locale": "en"
+  }
 }

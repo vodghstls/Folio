@@ -8,7 +8,7 @@ Folio is a lightweight Chrome extension that turns each ChatGPT conversation int
 
 ### Installation
 
-1. On this GitHub page, select **Code → Download ZIP**. Extract the archive and keep the folder.
+1. [Download Folio.zip](https://raw.githubusercontent.com/vodghstls/Folio/downloads/Folio.zip) and extract it into a folder named `Folio`.
 2. Open `chrome://extensions/` in Chrome and turn on **Developer mode** in the upper right.
 3. Click **Load unpacked** and select the folder containing `manifest.json`.
 4. Pin Folio to the toolbar and refresh your [ChatGPT](https://chatgpt.com/) tab.
@@ -44,9 +44,9 @@ Folio is an independent Chrome extension and is not affiliated with OpenAI.
 
 ### 安裝
 
-1. 在 GitHub 專案頁選擇 **Code → Download ZIP**，解壓縮後保留資料夾。
+1. [下載 Folio.zip](https://raw.githubusercontent.com/vodghstls/Folio/downloads/Folio.zip)，解壓縮到 `Folio` 資料夾。
 2. 在 Chrome 開啟 `chrome://extensions/`，打開右上角的「開發人員模式」。
-3. 點「載入未封裝項目」，選擇包含 `manifest.json` 的資料夾。
+3. 點「載入未封裝項目」，直接選擇 `Folio` 資料夾，裡面就有 `manifest.json`。
 4. 將 Folio 釘選到工具列，重新整理 [ChatGPT](https://chatgpt.com/) 對話分頁。
 
 手動更新時，請把檔案覆蓋到原資料夾，在擴充功能頁面按重新載入，再重新整理 ChatGPT。
