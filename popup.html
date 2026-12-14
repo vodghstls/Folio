@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>Folio</title>
+<style>
+body{width:370px;margin:0;font:14px/1.55 system-ui;--h:220;--bg:hsl(var(--h) 55% 99%);color:hsl(var(--h) 38% 16%);--accent:hsl(var(--h) 77% 36%);--soft:hsl(var(--h) 80% 94%);--line:hsl(var(--h) 38% 89%);background:var(--bg)}
+@media(prefers-color-scheme:dark){body{color-scheme:dark;--bg:hsl(var(--h) 31% 11%);color:hsl(var(--h) 35% 94%);--accent:hsl(var(--h) 92% 77%);--soft:hsl(var(--h) 42% 21%);--line:hsl(var(--h) 25% 23%)}}
+header,button{display:flex;align-items:center;gap:12px;padding:14px 16px}
+header{border-bottom:1px solid var(--line);font:bold 21px system-ui}
+small,b{color:var(--accent);font:600 12px system-ui}
+button{background:none;color:inherit;border:none;cursor:pointer;font:inherit}
+#retry{font-size:12px;margin-left:auto;padding:6px 9px;border-radius:8px}
+main{max-height:360px;overflow:auto}
+main button{width:100%;text-align:left;align-items:baseline;border-bottom:1px solid var(--line)}
+span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+button:hover,button:focus-visible{background:var(--soft)}
+p{padding:10px 16px;margin:0;font-size:13px}p:empty{display:none}
+</style><link rel="stylesheet" href="style.css">
+<header><img src="list.png" width="26">Folio<small id="count"></small><button id="full">掃描整段</button><button id="retry" title="重新讀取">↻</button><button id="gear" aria-label="設定">⚙</button></header><section hidden></section><div id="bar"></div>
+<p role="status">正在讀取對話…</p><main></main><script src="reader.js"></script><script src="cache.js"></script><script src="popup.js"></script></html>
