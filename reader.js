@@ -54,11 +54,21 @@ async function collect(target,settings){
     if(seen.has(key))continue
     const body=box.querySelector('.user-message-bubble,[data-testid="user-message-bubble"],[data-message-author-role="user"] .whitespace-pre-wrap,.whitespace-pre-wrap,.bg-token-message-surface')||box
     let q=(body.innerText||body.textContent).trim()
-    if(body===box){
+    if(body===box||!q){
      const copy=box.cloneNode(true)
      copy.querySelectorAll('button,svg,.sr-only,script,style,[role="toolbar"]').forEach(n=>n.remove())
      if(!explicit||label.test(copy.querySelector('h5,h6')?.textContent.trim()||''))copy.querySelector('h5,h6,[role="heading"]')?.remove()
      q=copy.textContent.trim()
+    }
+    // Long pastes may be rendered as a file button without a text bubble.
+    if(!q){
+     const files=[]
+     for(const item of box.querySelectorAll('[data-file-name],[data-file-id],[data-testid*="attachment" i],[data-testid*="file" i],button,[role="button"],a[download]')){
+      const name=[item.dataset.fileName,item.getAttribute('download'),item.textContent,item.title,item.getAttribute('aria-label')]
+       .map(x=>x?.trim()).find(x=>x&&(/\.(?:txt|md|csv|json|log|pdf|docx?)\b|pasted text|貼上的文字|粘贴的文本/i.test(x)||item.matches('[data-file-name],[data-file-id],[data-mime-type^="text/"]')))
+      if(name&&!files.some(f=>f.includes(name)))files.push(name)
+     }
+     q=files.join('\n')
     }
     if(!q&&!box.querySelector('img,video,canvas'))continue
     seen.add(key)
