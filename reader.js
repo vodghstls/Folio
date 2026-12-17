@@ -102,20 +102,24 @@ async function collect(target,settings){
    }
    for(const n of room.querySelectorAll('div,section,p,span,blockquote,[dir="auto"]')){
     if(n.closest('[data-role="assistant"],[data-author="assistant"],[data-testid*="assistant-message"],aside,nav,header,footer,form,button,a,pre,code,table,[hidden],[aria-hidden="true"],[role="dialog"],[role="button"],[contenteditable="true"],.markdown,[data-turn="assistant"],[data-message-author-role="assistant"]'))continue
-    if(n.childElementCount>30||n.querySelector('textarea,input,article,table,.markdown'))continue
+    if(n.querySelector('textarea,input,article,.markdown'))continue
     let s; try{s=viewport.getComputedStyle(n)}catch{continue}
     if(parseFloat(s.borderTopLeftRadius)<10||!parseFloat(s.borderTopLeftRadius)||s.backgroundColor==='transparent'||s.backgroundColor.endsWith(', 0)'))continue
     if(!visible(n))continue
     const area=n.closest('main,[role="main"]')?.getBoundingClientRect()
     const bounds=area?.width?area:{left:0,width:viewport.innerWidth}
     const rect=n.getBoundingClientRect()
-    if(rect.height<22||rect.width<22||rect.width>bounds.width*.94||rect.right<bounds.left+bounds.width*.55)continue
+    const longBubble=n.textContent.length>300&&n.closest('main,[role=main]')&&
+     (/pre-wrap|break-spaces/.test(s.whiteSpace)||n.querySelector('.whitespace-pre-wrap,[style*="pre-wrap"]'))&&
+     !n.querySelector('[data-message-author-role=assistant],[data-turn=assistant],[data-message-author-role=user]')
+    if(!longBubble&&(n.childElementCount>30||n.querySelector('table')||rect.width>bounds.width*.94))continue
+    if(rect.height<22||rect.width<22||rect.right<bounds.left+bounds.width*.55)continue
     let right=false
     for(let p=n.parentElement,i=0;p&&i<7;p=p.parentElement,i++){
      const r=p.getBoundingClientRect()
      if(r.width>rect.width+12&&Math.abs(rect.right-r.right)<48){right=true;break}
     }
-    if(!right&&rect.left+rect.width/2<bounds.left+bounds.width*.57)continue
+    if(!longBubble&&!right&&rect.left+rect.width/2<bounds.left+bounds.width*.57)continue
     if(rows.some(r=>r.node.contains(n)||n.contains(r.node)))continue
     const q=n.innerText?.trim()
     if(q)rows.push({node:n,q,id:n.closest('[data-message-id]')?.dataset.messageId||''})
@@ -123,6 +127,46 @@ async function collect(target,settings){
 
   }
   try{read(document)}catch(e){if(!rows.length)throw e}
+  // A file card and the actual message can be siblings inside the same turn.
+  // Recover the text even when the first matched surface was a PDF preview.
+  const checked=new Set()
+  for(const row of rows.slice()){
+   if(!/\.pdf/i.test(row.q))continue
+   const scope=row.node.closest(turn)||row.node.closest('[data-message-author-role=user]')||row.node
+   if(checked.has(scope))continue
+   checked.add(scope)
+   const excluded='[data-message-author-role=assistant],[data-turn=assistant],[data-role=assistant],.markdown,[hidden],[aria-hidden=true],.sr-only,[role=toolbar],nav,aside,[data-testid*=attachment],[data-file-id]'
+   const candidates=[]
+   for(const el of scope.querySelectorAll('div,p,span,pre,button')){
+    if(el.closest(excluded)||!el.getClientRects().length||el.querySelector('[data-message-author-role=assistant],.markdown'))continue
+    const raw=el.textContent.trim()
+    if(!raw||/\.pdf\s*(?:pdf)?$/i.test(raw)||el.querySelector('[data-testid*=attachment],[data-file-id]'))continue
+    const style=getComputedStyle(el)
+    if(!el.matches('.whitespace-pre-wrap,.user-message-bubble,[data-testid=user-message-bubble]')&&
+       !(raw.length>=128&&(/pre-wrap|break-spaces/.test(style.whiteSpace)||parseFloat(style.borderRadius)>8||el.matches('button'))))continue
+    if(candidates.some(c=>c.contains(el)))continue
+    candidates.push(el)
+   }
+   if(!candidates.length)continue
+   const q=candidates.map(el=>el.textContent).join('\n').trim()
+   const node=candidates[0]
+   const existing=rows.find(r=>scope.contains(r.node)&&r.q===q)
+   if(existing)continue
+   if(row.node.contains(node)){
+    row.q=q
+    row.promptText=true
+   }else if(!rows.some(r=>r.node===node||r.node.contains(node)&&r.q.includes(q))){
+    rows.push({node,q,promptText:true,id:row.id?row.id+'#text':''})
+   }
+  }
+  // Several surfaces can share one message ID. Keep the prompt during a full scan.
+  const ids=new Map()
+  for(const r of rows){
+   if(!r.id)continue
+   const n=ids.get(r.id)||0
+   ids.set(r.id,n+1)
+   if(n)r.id+='#surface'+n
+  }
   rows.sort((a,b)=>{
    const order=a.node.compareDocumentPosition(b.node)
    return order&1?0:order&4?-1:1
@@ -558,7 +602,7 @@ async function collect(target,settings){
   const outline=opts.outline?parts(row).map(({title,index,y})=>({title,index,y})):[]
   const imgs=pictures(node)
   const time=opts.time&&(node.closest('[data-turn],article')||node).querySelector('time,[data-timestamp]')
-  return {q,id,attachmentOnly:row.attachmentOnly,...pdfInfo(row),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
+  return {q,id,attachmentOnly:row.attachmentOnly,...(row.promptText?{pdfOnly:false,pdfCaption:row.q}:pdfInfo(row)),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
  }
  function turnSelector(){return 'article,[data-turn],[data-message-author-role],[data-testid^="conversation-turn-"]'}
  }catch(e){
