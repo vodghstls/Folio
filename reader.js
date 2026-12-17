@@ -4,6 +4,21 @@ async function collect(target,settings){
   if(target.force)globalThis.folioCache=null
   target=null
  }
+ // Stop walking text once the prompt is known to exceed the preview limit.
+ function previewText(root,full=false){
+  const walker=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+  let text=''
+  for(let n=walker.nextNode();n;n=walker.nextNode()){
+   const parent=n.parentElement
+   if(parent.closest('[data-testid*=attachment],[data-file-id],[data-file-name],a[download],.sr-only,svg,style,script,[role=toolbar],[hidden],[aria-hidden=true],[data-message-author-role=assistant],[data-turn=assistant]'))continue
+   if(parent.closest('button,[role=button]')&&n.length<120)continue
+   if(n.length<256&&/\.pdf\s*(?:pdf)?$|^PDF$/i.test(n.data.trim()))continue
+   if(text&&parent.matches('p,li,.whitespace-pre-wrap')&&parent.firstChild===n)text+='\n'
+   text+=full?n.data:n.substringData(0,1024)
+   if(!full&&text.trim().length>512)return Array.from(text.trimStart()).slice(0,20).join('')+'…'
+  }
+  return full?text.trim():null
+ }
  function pdfInfo({node,q}){
   const normalize=s=>s.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'').trim()
   const meta=/^(?:[\s·•|,，:：()\-–—]|pdf|file|document|檔案|文件|文档|頁面?|上傳|下載|預覽|[\d.,]+\s*(?:[kmgt]?i?b|bytes?|頁|pages?))*$/i
@@ -57,6 +72,12 @@ async function collect(target,settings){
     if(!box||box.closest('[aria-hidden="true"]')||!box.getClientRects().length||getComputedStyle(box).visibility==="hidden")continue
     let key=group?.querySelectorAll(user).length>1&&group.querySelectorAll('[data-message-author-role=user]').length>1?box:group||box; if(!group)while(key.parentElement?.closest(user))key=key.parentElement.closest(user)
     if(seen.has(key))continue
+    const prefix=previewText(box)
+    if(prefix){
+     seen.add(key)
+     rows.push({node:box,q:prefix,shortened:true,promptText:true,id:box.closest('[data-message-id]')?.dataset.messageId||box.querySelector('[data-message-id]')?.dataset.messageId||group?.dataset.testid||''})
+     continue
+    }
     const body=box.querySelector('.user-message-bubble,[data-testid="user-message-bubble"],[data-message-author-role="user"] .whitespace-pre-wrap,.whitespace-pre-wrap,.bg-token-message-surface')||box
     let q=(body.innerText||body.textContent).trim()
     const chunks=Array.from(box.querySelectorAll('.whitespace-pre-wrap')).filter(x=>
@@ -109,8 +130,11 @@ async function collect(target,settings){
     const area=n.closest('main,[role="main"]')?.getBoundingClientRect()
     const bounds=area?.width?area:{left:0,width:viewport.innerWidth}
     const rect=n.getBoundingClientRect()
-    const longBubble=n.textContent.length>300&&n.closest('main,[role=main]')&&
-     (/pre-wrap|break-spaces/.test(s.whiteSpace)||n.querySelector('.whitespace-pre-wrap,[style*="pre-wrap"]'))&&
+    if(rows.some(r=>r.node.contains(n)||n.contains(r.node)))continue
+    const prefix=previewText(n)
+    const [red,,blue]=(s.backgroundColor.match(/\d+/g)||[]).map(Number)
+    const longBubble=!!prefix&&n.closest('main,[role=main]')&&
+     (/pre-wrap|break-spaces/.test(s.whiteSpace)||blue>red+30||n.querySelector('.whitespace-pre-wrap,[style*="pre-wrap"]'))&&
      !n.querySelector('[data-message-author-role=assistant],[data-turn=assistant],[data-message-author-role=user]')
     if(!longBubble&&(n.childElementCount>30||n.querySelector('table')||rect.width>bounds.width*.94))continue
     if(rect.height<22||rect.width<22||rect.right<bounds.left+bounds.width*.55)continue
@@ -120,8 +144,7 @@ async function collect(target,settings){
      if(r.width>rect.width+12&&Math.abs(rect.right-r.right)<48){right=true;break}
     }
     if(!longBubble&&!right&&rect.left+rect.width/2<bounds.left+bounds.width*.57)continue
-    if(rows.some(r=>r.node.contains(n)||n.contains(r.node)))continue
-    const q=n.innerText?.trim()
+    const q=prefix||n.innerText?.trim()
     if(q)rows.push({node:n,q,id:n.closest('[data-message-id]')?.dataset.messageId||''})
    }
 
@@ -139,7 +162,8 @@ async function collect(target,settings){
    const candidates=[]
    for(const el of scope.querySelectorAll('div,p,span,pre,button')){
     if(el.closest(excluded)||!el.getClientRects().length||el.querySelector('[data-message-author-role=assistant],.markdown'))continue
-    const raw=el.textContent.trim()
+    if(rows.some(r=>r.shortened&&(r.node.contains(el)||el.contains(r.node))))continue
+    const raw=previewText(el)||el.textContent.trim()
     if(!raw||/\.pdf\s*(?:pdf)?$/i.test(raw)||el.querySelector('[data-testid*=attachment],[data-file-id]'))continue
     const style=getComputedStyle(el)
     if(!el.matches('.whitespace-pre-wrap,.user-message-bubble,[data-testid=user-message-bubble]')&&
@@ -148,7 +172,7 @@ async function collect(target,settings){
     candidates.push(el)
    }
    if(!candidates.length)continue
-   const q=candidates.map(el=>el.textContent).join('\n').trim()
+   const q=previewText(candidates[0])||candidates.map(el=>el.textContent).join('\n').trim()
    const node=candidates[0]
    const existing=rows.find(r=>scope.contains(r.node)&&r.q===q)
    if(existing)continue
@@ -160,6 +184,12 @@ async function collect(target,settings){
    }
   }
   // Several surfaces can share one message ID. Keep the prompt during a full scan.
+  for(const r of rows){
+   if(r.q.length>512||r.q.length<=41&&r.q.endsWith('…')&&previewText(r.node)){
+    if(r.q.length>512)r.q=Array.from(r.q.slice(0,512)).slice(0,20).join('')+'…'
+    r.shortened=r.promptText=true
+   }
+  }
   const ids=new Map()
   for(const r of rows){
    if(!r.id)continue
@@ -189,6 +219,12 @@ async function collect(target,settings){
  const at=n=>box.scrollTop+n.getBoundingClientRect().top-(box===document.scrollingElement?0:box.getBoundingClientRect().top)
  const move=y=>box.scrollTo({top:y,behavior:'instant'})
  const valid=()=>path===location.pathname&&box.isConnected
+ if(target?.original){
+  if(path!==target.path)return null
+  const matches=rows.filter(r=>r.q===target.q)
+  const hit=target.id?matches.find(r=>r.id===target.id):matches.length===target.total&&matches[target.occurrence]
+  return {text:hit?previewText(hit.node,true):null}
+ }
  if(sync){
   if(sync.path!==path)return {changed:true}
   const last=rows.at(-1)
@@ -602,14 +638,14 @@ async function collect(target,settings){
   const outline=opts.outline?parts(row).map(({title,index,y})=>({title,index,y})):[]
   const imgs=pictures(node)
   const time=opts.time&&(node.closest('[data-turn],article')||node).querySelector('time,[data-timestamp]')
-  return {q,id,attachmentOnly:row.attachmentOnly,...(row.promptText?{pdfOnly:false,pdfCaption:row.q}:pdfInfo(row)),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
+  return {q,id,shortened:row.shortened,attachmentOnly:row.attachmentOnly,...(row.promptText?{pdfOnly:false,pdfCaption:row.q}:pdfInfo(row)),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
  }
  function turnSelector(){return 'article,[data-turn],[data-message-author-role],[data-testid^="conversation-turn-"]'}
  }catch(e){
   if(target?.part)return false
   if(target?.expand)return {fault:'A3 · '+e.name+' '+e.message.slice(0,80)}
   const nodes=Array.from(document.querySelectorAll('[data-message-author-role="user"],.user-message-bubble,[data-turn="user"]')).filter(n=>!n.parentElement?.closest('[data-message-author-role="user"],.user-message-bubble,[data-turn="user"]'))
-  const rows=nodes.map(node=>{const q=node.textContent.trim()||'（附件）';return {q,id:'',attachmentOnly:!node.textContent.trim(),...pdfInfo({node,q})}})
+  const rows=nodes.map(node=>{const prefix=previewText(node),q=prefix||node.textContent.trim()||'（附件）';return {q,id:'',shortened:!!prefix,attachmentOnly:q==='（附件）',...(prefix?{pdfOnly:false}:pdfInfo({node,q}))}})
   if(target){
    const n=nodes.filter((_,i)=>rows[i].q===target.q)[target.occurrence]
    if(!n||target.path!==location.pathname)return false

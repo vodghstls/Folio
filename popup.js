@@ -401,7 +401,10 @@ function render(){
   if(o.fav)btn(nav,t.fav?tr('★ 已收藏'):tr('☆ 收藏'),()=>save('fav',!t.fav))
   if(o.copy)btn(nav,tr('複製'),async e=>{
    const button=e.currentTarget
-   try{await navigator.clipboard.writeText(r.q);button.textContent=tr('已複製')}catch{button.textContent=tr('複製失敗')}
+   try{
+    const text=r.shortened?(await data.run({...dest,original:true}))?.text:r.q
+    if(!text)throw Error()
+    await navigator.clipboard.writeText(text);button.textContent=tr('已複製')}catch{button.textContent=tr('複製失敗')}
   })
   if(o.status){
    const select=add(nav,'select');select.ariaLabel=tr('學習狀態')
