@@ -43,22 +43,37 @@ async function collect(target,settings){
   const turn='[data-testid^="conversation-turn-"],article,section[data-turn],[role="article"]'
   const label=/^(you said|you|你說|你说|您說|您说|使用者|你|用戶|用户|あなた|vous avez dit)\s*[:：]?$/i
   function read(root){
-   for(const el of root.querySelectorAll(user+',h5,h6,[role="heading"],.sr-only')){
+   for(const el of root.querySelectorAll(user+',h1,h2,h3,h4,h5,h6,[role="heading"],.sr-only')){
     if(el.closest('nav,aside,[hidden],[inert],[data-message-author-role="assistant"],[data-turn="assistant"],[contenteditable="true"]'))continue
     const explicit=el.matches(user)
     if(!explicit&&!label.test(el.textContent.trim()))continue
     const group=el.closest(turn)
-    const box=explicit?el:group||el.parentElement
+    if(!explicit&&el.closest('.markdown,pre,code,[data-role=assistant]'))continue
+    let box=explicit?el:group||el.parentElement
+    if(box&&getComputedStyle(box).display==='contents'&&!box.getClientRects().length){
+     const child=Array.from(box.querySelectorAll('[data-message-author-role="user"],.user-message-bubble,div,p,button')).find(x=>x.getClientRects().length&&!x.closest('[hidden],[aria-hidden=true],.sr-only,[data-message-author-role="assistant"]'))
+     if(child)box=child
+    }
     if(!box||box.closest('[aria-hidden="true"]')||!box.getClientRects().length||getComputedStyle(box).visibility==="hidden")continue
     let key=group?.querySelectorAll(user).length>1&&group.querySelectorAll('[data-message-author-role=user]').length>1?box:group||box; if(!group)while(key.parentElement?.closest(user))key=key.parentElement.closest(user)
     if(seen.has(key))continue
     const body=box.querySelector('.user-message-bubble,[data-testid="user-message-bubble"],[data-message-author-role="user"] .whitespace-pre-wrap,.whitespace-pre-wrap,.bg-token-message-surface')||box
     let q=(body.innerText||body.textContent).trim()
-    if(body===box||!q){
+    const chunks=Array.from(box.querySelectorAll('.whitespace-pre-wrap')).filter(x=>
+     !x.parentElement.closest('.whitespace-pre-wrap')&&!x.closest('button,[hidden],[aria-hidden=true],[role=toolbar],[data-message-author-role=assistant]'))
+    if(chunks.length>1)q=chunks.map(x=>x.textContent).join('\n').trim()
+    if((body===box&&chunks.length<2)||!q){
      const copy=box.cloneNode(true)
      copy.querySelectorAll('button,svg,.sr-only,script,style,[role="toolbar"]').forEach(n=>n.remove())
-     if(!explicit||label.test(copy.querySelector('h5,h6')?.textContent.trim()||''))copy.querySelector('h5,h6,[role="heading"]')?.remove()
+     if(!explicit||label.test(copy.querySelector('h1,h2,h3,h4,h5,h6')?.textContent.trim()||''))copy.querySelector('h1,h2,h3,h4,h5,h6,[role="heading"]')?.remove()
      q=copy.textContent.trim()
+    }
+    // Some collapsed prompts expose the entire text inside a clickable preview.
+    if(!q&&(explicit||group)){
+     const preview=Array.from(box.querySelectorAll('button,[role=button]'))
+      .filter(x=>!x.closest('[role=toolbar],[hidden],[aria-hidden=true]'))
+      .map(x=>x.textContent.trim()).find(text=>text.length>=128)
+     if(preview)q=preview
     }
     // Long pastes may be rendered as a file button without a text bubble.
     if(!q){
@@ -352,8 +367,9 @@ async function collect(target,settings){
    const y=at(r.node)
    const hit=all.find(x=>r.id?x.id===r.id:x.q===r.q&&Math.abs(x.y-y)<80)
    if(hit){const fresh=describe(r);if(opts.outline&&hit.outline?.length>fresh.outline.length)fresh.outline=hit.outline;if(!fresh.thumbs.length&&hit.thumbs?.length){fresh.thumbs=hit.thumbs;fresh.pic=true}Object.assign(hit,fresh,{y})}
-   else if(y>all.at(-1).y)all.push({...describe(r),y})
+   else all.push({...describe(r),y})
   }
+  all.sort((a,b)=>a.y-b.y)
   return {...cache,needsOutline:opts.outline&&!cache.withOutline,needsMedia:!!((opts.thumb||opts.images)&&!cache.media),back:!!globalThis.folioBack,current:Math.max(0,all.findLastIndex(r=>r.y<=box.scrollTop+box.clientHeight*.5))}
  }
  for(let i=0;!rows.length&&i<12;i++){
