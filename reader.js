@@ -246,6 +246,33 @@ async function collect(target,settings){
     r.shortened=r.promptText=true
    }
   }
+  // Reconcile multiple views of one prompt before assigning attachment IDs.
+  // Distinct turns must survive even when their 20-character titles match.
+  const prompts=new Map(),byMessage=new Map()
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i]
+   if(!r.shortened)continue
+   const group=r.node.closest(turn)
+   const message=r.node.closest('[data-message-id]')||r.node.querySelector('[data-message-id]')
+   const mid=message?.dataset.messageId
+   const tid=group?.dataset.testid
+   const owner=mid||tid||group||message||r.node
+   const prefix=r.q.normalize('NFKC').replace(/[\s\u200b-\u200d…]+/g,'').slice(0,14)
+   const inTurn=prompts.get(group||owner)||[]
+   const prior=(mid&&byMessage.get(mid))||
+    inTurn.find(x=>!(mid&&x.mid&&x.mid!==mid)&&x.prefix===prefix)
+   if(prior){
+    prior.row.picked ||= r.picked
+    if(mid&&!prior.mid){prior.row.id=mid;prior.mid=mid;byMessage.set(mid,prior)}
+    rows.splice(i--,1)
+    continue
+   }
+   if(mid||tid)r.id=mid||tid
+   const record={row:r,mid,prefix}
+   inTurn.push(record)
+   prompts.set(group||owner,inTurn)
+   if(mid)byMessage.set(mid,record)
+  }
   const ids=new Map()
   for(const r of rows){
    if(!r.id)continue
@@ -431,10 +458,19 @@ async function collect(target,settings){
   const job=globalThis.folioJob={count:0,percent:0}
   const saved=box.scrollTop,gap=max()-saved
   const found=new Map()
+  const scanKeys=new WeakMap()
+  function scanKey(r){
+   if(r.id)return r.id
+   const prev=scanKeys.get(r.node)
+   if(prev?.q===r.q)return prev.key
+   const key=r.q+'@'+Math.round(at(r.node)/12)
+   scanKeys.set(r.node,{q:r.q,key})
+   return key
+  }
   const keep=()=>{
    for(const r of rows){
     const y=Math.round(at(r.node))
-    const key=r.id||r.q+'@'+Math.round(y/12)
+    const key=scanKey(r)
     const old=found.get(key)
     if(!old||old.q!==r.q)found.set(key,{...describe(r),y})
     else if(opts.outline&&!old.outline?.length)found.set(key,{...describe(r),y})
@@ -452,7 +488,7 @@ async function collect(target,settings){
     }
     for(const p of parts(null))append(ordered.findLast(e=>e.y<p.y),p)
     for(const r of rows){
-     const entry=found.get(r.id||r.q+'@'+Math.round(at(r.node)/12))
+     const entry=found.get(scanKey(r))
      if(entry)for(const p of parts(r))append(entry,p)
     }
    }
