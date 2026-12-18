@@ -51,6 +51,9 @@ async function collect(target,settings){
  function pdfOnly(r){return pdfInfo(r).pdfOnly}
  try{
  const path=location.pathname
+ const epoch=globalThis.folioRouteEpoch
+ const currentRoute=()=>path===location.pathname&&epoch===globalThis.folioRouteEpoch
+ if(sync&&sync.path!==path)return {changed:true}
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  const excluded='nav,aside,form,footer,textarea,[contenteditable=true],[hidden],[aria-hidden=true],[data-message-author-role=assistant],[data-role=assistant],[data-turn=assistant],[data-author=assistant],[data-testid*=assistant-message]'
  const context='[data-message-id],[data-turn],[data-testid^="conversation-turn-"],article'
@@ -315,7 +318,19 @@ async function collect(target,settings){
   }
   return rows
  }
- if(!target&&globalThis.folioChangedAt)await pause(Math.max(0,550-(performance.now()-globalThis.folioChangedAt)))
+ // History can change before the previous conversation unmounts, including
+ // when a cached popup requests a background sync or a full scan.
+ const pending=globalThis.folioPendingRoute
+ if(pending?.path===path){
+  const deadline=performance.now()+3500
+  while(currentRoute()&&(performance.now()-pending.start<550||pending.hasOldMessages())){
+   if(performance.now()>deadline)return {changed:true}
+   await pause(75)
+  }
+  if(!currentRoute())return {changed:true}
+  if(globalThis.folioPendingRoute===pending)globalThis.folioPendingRoute=null
+ }
+ if(!currentRoute())return {changed:true}
  let rows=scan()
  const opts=settings||globalThis.folioOptions||{}
  const currentIndex=()=>Math.max(0,rows.findLastIndex(r=>r.node.getBoundingClientRect().top<=innerHeight*.51))
@@ -330,7 +345,7 @@ async function collect(target,settings){
  const max=()=>Math.max(0,box.scrollHeight-box.clientHeight)
  const at=n=>box.scrollTop+n.getBoundingClientRect().top-(box===document.scrollingElement?0:box.getBoundingClientRect().top)
  const move=y=>box.scrollTo({top:y,behavior:'instant'})
- const valid=()=>path===location.pathname&&box.isConnected
+ const valid=()=>currentRoute()&&box.isConnected
  if(target?.original){
   if(path!==target.path)return {missing:true}
   const matches=rows.filter(r=>r.q===target.q)
@@ -592,7 +607,7 @@ async function collect(target,settings){
    origin=max()-gap
    let bottom=0
    while(valid()&&!job.stop&&Date.now()-start<180000){
-    rows=scan();await ready();keep()
+    rows=scan();await ready();if(!valid())return {changed:true};keep()
     job.percent=Math.min(99,Math.round(100*box.scrollTop/Math.max(1,max())))
     if(max()-box.scrollTop<3){
      if(++bottom>=4){complete=quiet>=3;break}
@@ -616,6 +631,7 @@ async function collect(target,settings){
   }
  }
  await ready()
+ if(!currentRoute())return {changed:true}
  if(cache&&cache.rows.length){
   const all=cache.rows
   for(const r of rows){
@@ -652,6 +668,7 @@ async function collect(target,settings){
  }
  if(path!==location.pathname)return {changed:true}
  await ready()
+ if(!currentRoute())return {changed:true}
  return {path,info:'M'+document.querySelectorAll('main').length+' · I'+document.querySelectorAll('iframe').length+' · D'+document.querySelectorAll('div').length,partial:firstIndex()>1,turns:document.querySelectorAll(turnSelector()).length,current:currentIndex(),back:!!globalThis.folioBack,rows:rows.map(describe)}
  function pictures(node){
   if(!opts.thumb&&!opts.images)return []
@@ -889,8 +906,35 @@ if(location.protocol==="https:"&&typeof chrome!=='undefined'&&chrome.runtime?.on
   if(opts.open&&e.shiftKey&&e.code==='KeyF'){e.preventDefault();chrome.runtime.sendMessage({type:'open4'})}
   if(opts.keys&&['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();collect({step:e.key==='ArrowUp'?-1:1})}
  },true)
+ // Snapshot only outgoing message elements, never sidebar or composer text.
+ let outgoing
+ window.navigation?.addEventListener('navigate',event=>{
+  const next=new URL(event.destination.url).pathname
+  outgoing=null
+  if(current===next||!current.includes('/c/'))return
+  const selector='[data-message-author-role],[data-turn=user],[data-turn=assistant],.user-message-bubble,main .markdown'
+  const nodes=Array.from(document.querySelectorAll(selector),node=>({
+   node,id:node.getAttribute('data-message-id'),sample:node.textContent.slice(0,100)
+  }))
+  outgoing={next,nodes}
+ })
  const route=()=>{
-  if(current!==location.pathname){current=location.pathname;globalThis.folioCache=null;globalThis.folioBack=null;restoring=false;restore();globalThis.folioChangedAt=performance.now()}
+  if(current===location.pathname)return
+  current=location.pathname
+  const previous=outgoing?.next===current?outgoing.nodes:[]
+  outgoing=null
+  globalThis.folioRouteEpoch=(globalThis.folioRouteEpoch||0)+1
+  globalThis.folioPendingRoute={
+   path:current,start:performance.now(),
+   hasOldMessages:()=>previous.some(({node,id,sample})=>
+    node.isConnected&&node.getClientRects().length&&sample.trim()&&
+    node.getAttribute('data-message-id')===id&&node.textContent.slice(0,100)===sample)
+  }
+  globalThis.folioCache=null
+  globalThis.folioPicked=null
+  globalThis.folioBack=null
+  restoring=false
+  restore()
  }
  window.navigation?.addEventListener('currententrychange',route)
  window.addEventListener('popstate',route)

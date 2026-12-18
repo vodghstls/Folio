@@ -42,6 +42,11 @@ async function load(deep=false,force=false,noCache=false){
    if(result.fault)throw Error(tr(result.fault))
    return result
   }
+  const address=new URL(tab.url).pathname
+  async function verifyTab(){
+   const active=await chrome.tabs.get(tab.id)
+   if(!active.url||new URL(active.url).pathname!==address)throw Error(tr('對話正在切換，請按重新讀取。'))
+  }
   const selection=await run({selection:true}).catch(()=>null)
   function offerRecovery(){
    if(!selection?.available)return
@@ -63,12 +68,11 @@ async function load(deep=false,force=false,noCache=false){
     }catch(error){note.textContent=error.message}
    })
   }
-  const address=new URL(tab.url).pathname
   const cached=!deep&&!force&&!noCache&&await directoryCache.read(address).catch(()=>null)
   if(!cached&&!deep)note.textContent=tr('正在讀取對話…')
   let result=cached||await run(deep?{full:true}:force?{force:true}:null)
-  for(let i=0;result.changed&&i<3;i++)result=await run(null)
-  if(result.changed)throw Error(tr('對話正在切換，請按重新讀取。'))
+  await verifyTab()
+  if(result.changed||result.path!==address)throw Error(tr('對話正在切換，請按重新讀取。'))
   async function present(result,background=false){
   const {rows,path,partial,turns,info}=result
   if(!rows.length){
@@ -82,6 +86,7 @@ async function load(deep=false,force=false,noCache=false){
   const seen=new Map()
   const key='tags'+path
   const tags=background?data.tags:(await chrome.storage.local.get(key))[key]||{}
+  await verifyTab()
   if(rev!==revision)return
   let chapter=''
   for(const [i,r] of rows.entries()){
@@ -116,6 +121,7 @@ async function load(deep=false,force=false,noCache=false){
    const rebuild=cached.signature!==directoryCache.signature()
    run({sync:{path:address,known,rebuild}}).then(async delta=>{
     if(rev!==revision||owner!==data||!panel.hidden||!o.cache||epoch!==directoryCache.epoch||delta.path!==address||!delta.live?.length)return
+    await verifyTab()
     const rows=cached.rows.slice()
     let updated=rebuild
     let current=cached.current
