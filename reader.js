@@ -246,31 +246,47 @@ async function collect(target,settings){
     r.shortened=r.promptText=true
    }
   }
-  // Reconcile multiple views of one prompt before assigning attachment IDs.
-  // Distinct turns must survive even when their 20-character titles match.
-  const prompts=new Map(),byMessage=new Map()
-  for(let i=0;i<rows.length;i++){
+  rows.sort((a,b)=>{
+   const order=a.node.compareDocumentPosition(b.node)
+   return order&1?0:order&4?-1:1
+  })
+  // A folded preview and its expanded copy may have different message IDs.
+  // Walk backwards so the surviving view borders the answer.
+  const byMessage=new Map(), byTurn=new Map()
+  const clean=s=>s.normalize('NFKC').replace(/[\s\u200b-\u200d…]+/g,'')
+  const answer='[data-message-author-role=assistant],[data-turn=assistant],[data-role=assistant],.markdown'
+  function separated(a,b){
+   if(a.contains(b)||b.contains(a))return false
+   const range=a.ownerDocument.createRange()
+   range.setStartAfter(a)
+   range.setEndBefore(b)
+   return Array.from(range.commonAncestorContainer.querySelectorAll(answer)).some(el=>
+    range.intersectsNode(el)&&!el.contains(a)&&!el.contains(b))
+  }
+  for(let i=rows.length-1;i>=0;i--){
    const r=rows[i]
    if(!r.shortened)continue
-   const group=r.node.closest(turn)
+   const group=r.node.closest('[data-testid^="conversation-turn-"]')||r.node.closest(turn)
    const message=r.node.closest('[data-message-id]')||r.node.querySelector('[data-message-id]')
    const mid=message?.dataset.messageId
    const tid=group?.dataset.testid
-   const owner=mid||tid||group||message||r.node
-   const prefix=r.q.normalize('NFKC').replace(/[\s\u200b-\u200d…]+/g,'').slice(0,14)
-   const inTurn=prompts.get(group||owner)||[]
-   const prior=(mid&&byMessage.get(mid))||
-    inTurn.find(x=>!(mid&&x.mid&&x.mid!==mid)&&x.prefix===prefix)
+   const prefix=clean(r.q).slice(0,14)
+   const bucket=tid||group||message||r.node
+   const views=byTurn.get(bucket)||[]
+   const prior=(mid&&byMessage.get(mid))||views.find(x=>
+    x.prefix===prefix&&!separated(r.node,x.row.node))
    if(prior){
     prior.row.picked ||= r.picked
-    if(mid&&!prior.mid){prior.row.id=mid;prior.mid=mid;byMessage.set(mid,prior)}
-    rows.splice(i--,1)
+    if(mid)byMessage.set(mid,prior)
+    rows.splice(i,1)
     continue
    }
-   if(mid||tid)r.id=mid||tid
-   const record={row:r,mid,prefix}
-   inTurn.push(record)
-   prompts.set(group||owner,inTurn)
+   // Use the outer turn as a stable key across folding, rescans and cache sync.
+   if(tid)r.id=tid+'#prompt'
+   else if(mid)r.id=mid
+   const record={row:r,prefix}
+   views.push(record)
+   byTurn.set(bucket,views)
    if(mid)byMessage.set(mid,record)
   }
   const ids=new Map()
@@ -280,10 +296,6 @@ async function collect(target,settings){
    ids.set(r.id,n+1)
    if(n)r.id+='#surface'+n
   }
-  rows.sort((a,b)=>{
-   const order=a.node.compareDocumentPosition(b.node)
-   return order&1?0:order&4?-1:1
-  })
   return rows
  }
  if(!target&&globalThis.folioChangedAt)await pause(Math.max(0,550-(performance.now()-globalThis.folioChangedAt)))
