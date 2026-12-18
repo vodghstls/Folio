@@ -6,6 +6,11 @@
 
 Folio is a lightweight Chrome extension that turns each ChatGPT conversation into an interactive outline. Click the blue toolbar icon to browse your prompts, expand a long answer, and jump straight to a section.
 
+### What’s new
+
+- **Copy long prompts.** Turn on **Settings → Organization → Copy original prompt**. Click **Copy** below a prompt to use ChatGPT’s copy button. If Folio cannot confirm success, it tries to retrieve the text from the page and may briefly expand the prompt. If copying remains unconfirmed, use the button below the original message.
+- **Find long prompts.** The outline shows a 20-character preview and groups duplicate views of a folded prompt. If a prompt is missing, select its opening words in ChatGPT, open Folio, and click **+ Add selected prompt**.
+
 ### Installation
 
 1. [Download Folio.zip](https://raw.githubusercontent.com/vodghstls/Folio/downloads/Folio.zip) and extract it into a folder named `Folio`.
@@ -43,6 +48,11 @@ Folio is an independent Chrome extension and is not affiliated with OpenAI.
 ## 繁體中文
 
 讓每段 ChatGPT 對話都有目錄。點一下 Chrome 工具列的藍色圖示，就能在目前對話中選擇提問、展開回答段落，跳到想看的地方。
+
+### 最新更新
+
+- **複製長提問**　在「設定 → 整理」開啟「複製原文」，再按提問下方的「複製」。Folio 會優先使用 ChatGPT 原生複製按鈕。若無法確認成功，會嘗試從網頁取得原文，必要時暫時展開提問。若仍無法確認，請直接使用原訊息下方的複製按鈕。
+- **找回長提問**　目錄會顯示前 20 字，並合併同一則折疊提問的重複項目。若仍有漏題，在 ChatGPT 反白選取提問開頭幾個字，再打開 Folio，按「＋ 補回選取的提問」。
 
 ### 安裝
 
