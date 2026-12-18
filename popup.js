@@ -471,3 +471,15 @@ function render(){
 retry.onclick=()=>load(false,true)
 fullButton.onclick=()=>{if(statusTimer)status(true).catch(()=>{});else load(true)}
 chrome.storage.local.get('options').then(d=>{o={outline:true,remember:true,thumb:true,cache:true,search:true,...d.options};applyLanguage();load()})
+
+// Show the revision Chrome actually loaded for Folio Dev.
+{
+  const revision = chrome.runtime.getManifest?.().version_name;
+  const logo = document.querySelector('header img');
+  if (logo && /^dev-[a-f0-9]{40}$/.test(revision)) {
+    const label = document.createElement('span');
+    label.textContent = 'Folio Dev';
+    label.title = revision.slice(4, 11);
+    if (logo.nextSibling?.textContent === 'Folio') logo.nextSibling.replaceWith(label);
+  }
+}
