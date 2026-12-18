@@ -1,5 +1,9 @@
 // Traditional Chinese source strings double as stable keys for existing settings.
 const translations = {en: {
+  "複製中…": "Copying…",
+  "未確認複製": "Copy unconfirmed",
+  "無法取得全文": "Full text unavailable",
+  "請跳到該則提問，再用下方的複製按鈕。": "Jump to the prompt and use the copy button below it.",
   "＋ 補回選取的提問": "+ Add selected prompt",
   "請重新選取提問開頭。": "Select the beginning of the prompt again.",
   "語言": "Language",

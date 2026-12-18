@@ -424,10 +424,22 @@ function render(){
   if(o.fav)btn(nav,t.fav?tr('★ 已收藏'):tr('☆ 收藏'),()=>save('fav',!t.fav))
   if(o.copy)btn(nav,tr('複製'),async e=>{
    const button=e.currentTarget
+   button.disabled=true
+   button.textContent=tr('複製中…')
    try{
-    const text=r.shortened?(await data.run({...dest,original:true}))?.text:r.q
-    if(!text)throw Error()
-    await navigator.clipboard.writeText(text);button.textContent=tr('已複製')}catch{button.textContent=tr('複製失敗')}
+    const result=await data.run({...dest,original:true})
+    if(!result?.native){
+     const text=result?.text||(!r.shortened&&result?.missing?r.q:null)
+     if(!text){
+      button.textContent=tr(result?.attempted?'未確認複製':'無法取得全文')
+      note.textContent=tr('請跳到該則提問，再用下方的複製按鈕。')
+      return
+     }
+     await navigator.clipboard.writeText(text)
+    }
+    button.textContent=tr('已複製')
+   }catch{button.textContent=tr('複製失敗')}
+   finally{button.disabled=false}
   })
   if(o.status){
    const select=add(nav,'select');select.ariaLabel=tr('學習狀態')

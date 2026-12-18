@@ -315,10 +315,64 @@ async function collect(target,settings){
  const move=y=>box.scrollTo({top:y,behavior:'instant'})
  const valid=()=>path===location.pathname&&box.isConnected
  if(target?.original){
-  if(path!==target.path)return null
+  if(path!==target.path)return {missing:true}
   const matches=rows.filter(r=>r.q===target.q)
   const hit=target.id?matches.find(r=>r.id===target.id):matches.length===target.total&&matches[target.occurrence]
-  return {text:hit?previewText(hit.node,true):null}
+  if(!hit)return {missing:true}
+  const turn=hit.node.closest('[data-testid^="conversation-turn-"],article,[data-turn]')||hit.node
+  const controls=()=>Array.from(turn.querySelectorAll('button:not(:disabled)')).filter(b=>
+   !b.closest('pre,code,form,[role=dialog],[data-testid*=attachment],[data-file-id],.markdown,[data-message-author-role=assistant],[data-turn=assistant]'))
+  const label=b=>(b.getAttribute('aria-label')||b.title||b.textContent).trim()
+  const success=b=>/^(copied!?|copied to clipboard|已複製|已复制|複製成功|已複製到剪貼簿)$/i.test(label(b))||b.dataset.state==='copied'
+  const copy=controls().filter(b=>b.dataset.testid==='copy-turn-action-button'||/^(copy( message| prompt| text)?|複製(訊息|文字)?|复制(消息|文本)?)$/i.test(label(b)))
+  const safeTurn=!turn.matches(excluded)&&!turn.querySelector('[data-message-author-role=assistant],[data-turn=assistant]')
+  let attempted=false
+  if(safeTurn&&copy.length===1&&!success(copy[0])){
+   const b=copy[0]
+   attempted=true
+   try{b.click()}catch{attempted=false}
+   for(let i=0;i<12;i++){
+    if(!valid())return {missing:true}
+    if(success(b)||controls().some(x=>x.dataset.testid==='copy-turn-action-button'&&success(x)))return {native:true}
+    await pause(50)
+   }
+  }
+  if(!hit.shortened)return {text:hit.q}
+  if(!safeTurn||!turn.isConnected)return {attempted}
+  const more=/^(顯示較多|顯示更多|显示更多|展开|show more|read more)$/i
+  const less=/^(顯示較少|收合|收起|show less|collapse)$/i
+  const toggle=controls().find(b=>more.test(label(b)))
+  const top=box.scrollTop
+  try{
+   if(toggle){
+    toggle.click()
+    for(let i=0;i<15;i++){
+     await pause(60)
+     if(!valid()||!turn.isConnected)return {attempted}
+     if(controls().some(b=>less.test(label(b)))||toggle.getAttribute('aria-expanded')==='true')break
+    }
+    if(!controls().some(b=>less.test(label(b)))&&toggle.getAttribute('aria-expanded')!=='true')return {attempted}
+   }
+   const norm=s=>s.replace(/\s+/g,'')
+   const prefix=norm(hit.q.slice(0,-1))
+   const texts=[]
+   for(const node of new Set([hit.node, ...turn.querySelectorAll('[data-message-author-role=user],.user-message-bubble,[data-testid=user-message-bubble],.whitespace-pre-wrap'),turn])){
+    if(!node.isConnected||node.closest('[data-testid*=attachment],[data-file-id]'))continue
+    const clone=node.cloneNode(true)
+    clone.querySelectorAll('button,[role=button],[role=toolbar],.sr-only,svg,script,style,[data-testid*=attachment],[data-file-id],[hidden],[aria-hidden=true]').forEach(n=>n.remove())
+    clone.querySelectorAll('br').forEach(n=>n.replaceWith('\n'))
+    const text=previewText(clone,true)
+    if(norm(text).startsWith(prefix)&&norm(text).length>prefix.length&&!/(…|\.\.\.)$/.test(text))texts.push(text)
+   }
+   const text=texts.sort((a,b)=>b.length-a.length)[0]
+   return {text,attempted}
+  }finally{
+   if(toggle&&valid()){
+    const close=controls().find(b=>less.test(label(b)))||(toggle.getAttribute('aria-expanded')==='true'&&toggle)
+    if(close)close.click()
+    move(top)
+   }
+  }
  }
  if(sync){
   if(sync.path!==path)return {changed:true}
@@ -746,6 +800,7 @@ async function collect(target,settings){
  }
  function turnSelector(){return 'article,[data-turn],[data-message-author-role],[data-testid^="conversation-turn-"]'}
  }catch(e){
+  if(target?.original)return {missing:true}
   if(target?.part)return false
   if(target?.selection)return {available:false}
   if(target?.expand)return {fault:'A3 · '+e.name+' '+e.message.slice(0,80)}
