@@ -17,6 +17,8 @@ To update manually, replace the files in the same folder, click **Reload** on Fo
 
 ### Using Folio
 
+Answer outlines, outline position and expansion memory, prompt images, conversation caching, and live search are on by default. You can turn each one off in Settings.
+
 Open **⚙ → Language** to choose **Use browser language** (default), **English**, or **繁體中文**. Chinese browser locales use Traditional Chinese. All other locales use English. Changes take effect immediately and are saved on this device. Prompts, answers, and custom titles stay in their original language.
 
 - **Find a prompt.** Click a prompt to jump to the original message. If older prompts are missing, select **Scan chat**. Let Folio scroll through the chat and return to your starting position.
@@ -26,7 +28,7 @@ Open **⚙ → Language** to choose **Use browser language** (default), **Englis
 
 ### Data and permissions
 
-Folio reads messages in the active tab on chatgpt.com using Chrome’s `activeTab`, `scripting`, and `storage` permissions. No API key is required. Settings, bookmarks, and reading history stay on your device. The optional cache stores prompt text, section headings, message locations, and available thumbnails. Anyone sharing your Chrome profile may be able to see this data.
+Folio reads messages in the active tab on chatgpt.com using Chrome’s `activeTab`, `scripting`, and `storage` permissions. No API key is required. Settings, bookmarks, and reading history stay on your device. The conversation cache is enabled by default and stores prompt text, section headings, message locations, and available thumbnails. Anyone sharing your Chrome profile may be able to see this data.
 
 Turning off caching leaves saved outlines on your device. To delete them, select **Clear cache** in settings. Your bookmarks and preferences are preserved.
 
@@ -53,6 +55,8 @@ Folio is an independent Chrome extension and is not affiliated with OpenAI.
 
 ### 使用
 
+預設開啟回答段落目錄、記住目錄位置與展開狀態、顯示提問照片、對話快取及即時搜尋。可在設定逐項關閉。
+
 在 **⚙ → 語言** 選擇「跟隨瀏覽器」（預設）、English 或繁體中文。跟隨瀏覽器時，中文瀏覽器會顯示繁體中文，其他語言則顯示英文。切換會立即生效並儲存在本機，提問、回答和自訂標題都會保留原文。
 
 - **找回原文**　點提問跳到原文。長對話若有遺漏，按「掃描整段」，等待網頁自動捲動並回到原處。
@@ -62,7 +66,7 @@ Folio is an independent Chrome extension and is not affiliated with OpenAI.
 
 ### 資料與權限
 
-Folio 在 chatgpt.com 讀取目前分頁的訊息，使用 Chrome 的 activeTab、scripting 和 storage 權限。使用時不需要 API 金鑰。設定、收藏與閱讀紀錄儲存在本機。選用快取會保存提問文字、段落標題、定位資訊及可取得的縮圖。共用電腦上請留意同一瀏覽器設定檔的其他使用者也可能看到這些資料。
+Folio 在 chatgpt.com 讀取目前分頁的訊息，使用 Chrome 的 activeTab、scripting 和 storage 權限。使用時不需要 API 金鑰。設定、收藏與閱讀紀錄儲存在本機。對話快取預設開啟，會保存提問文字、段落標題、定位資訊及可取得的縮圖。共用電腦上請留意同一瀏覽器設定檔的其他使用者也可能看到這些資料。
 
 關閉快取會停止使用快取。要移除已存的目錄，請在設定按「清除快取」，收藏和個人設定會保留。
 

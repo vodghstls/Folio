@@ -156,9 +156,9 @@ async function load(deep=false,force=false,noCache=false){
 const $=s=>document.querySelector(s),bar=$('#bar'),panel=$('section'),gear=$('#gear')
 let data,o={},star=false,pics=false,query='',reverse=false,search=false
 const sections=[
- ['清單',{outline:'回答段落目錄',remember:'記住目錄位置與展開狀態',fav:'收藏與收藏篩選',highlight:'標示目前閱讀位置',thumb:'顯示提問照片',images:'只看附圖篩選',hidePdf:'隱藏純 PDF 訊息',time:'顯示提問時間',sort:'切換新舊排序',search:'即時搜尋（Ctrl / ⌘ + F）'}],
- ['整理',{copy:'複製原文',title:'自訂標題',status:'學習狀態',chapter:'自訂章節分組',cache:'對話快取'}],
- ['閱讀與快捷鍵',{progress:'重開對話時恢復捲動位置',back:'回到跳轉前的位置',open:'開啟 Folio（Alt + Shift + F）',keys:'上／下一題（Alt + ↑ / ↓）'}]]
+ ['清單',{outline:'回答段落目錄',remember:'記住目錄位置與展開狀態',fav:'收藏與收藏篩選',highlight:'標示目前閱讀位置',thumb:'顯示提問照片',images:'只看附圖篩選',hidePdf:'隱藏純 PDF 訊息',time:'顯示提問時間',sort:'切換新舊排序'}],
+ ['整理',{cache:'對話快取',copy:'複製原文',title:'自訂標題',status:'學習狀態',chapter:'自訂章節分組'}],
+ ['閱讀與快捷鍵',{search:'即時搜尋（Ctrl / ⌘ + F）',progress:'重開對話時恢復捲動位置',back:'回到跳轉前的位置',open:'開啟 Folio（Alt + Shift + F）',keys:'上／下一題（Alt + ↑ / ↓）'}]]
 function add(parent,type,text=''){
  const el=document.createElement(type);el.textContent=text;parent.append(el);return el
 }
@@ -452,4 +452,4 @@ function render(){
 }
 retry.onclick=()=>load(false,true)
 fullButton.onclick=()=>{if(statusTimer)status(true).catch(()=>{});else load(true)}
-chrome.storage.local.get('options').then(d=>{o=d.options||{};applyLanguage();load()})
+chrome.storage.local.get('options').then(d=>{o={outline:true,remember:true,thumb:true,cache:true,search:true,...d.options};applyLanguage();load()})
