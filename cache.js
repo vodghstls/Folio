@@ -23,14 +23,14 @@ const directoryCache=(()=>{
  async function read(path){
   if(!allowed(path))return
   const v=await transaction('readonly',store=>store.get(path))
-  if(v?.schema===3&&v.previewLimit===20&&v.path===path&&v.rows?.length)return v
+  if(v?.schema===4&&v.previewLimit===20&&v.path===path&&v.rows?.length)return v
  }
  async function write(result,version=epoch){
   if(!allowed(result.path)||version!==epoch||!result.rows?.length)return
   const {path,scanned,partial,current,withOutline,media,needsMedia,needsOutline}=result
   const rows=result.rows.map(({tag,group,key,i,occurrence,picked,...r})=>({...r,thumbs:r.thumbs?.filter(x=>x.startsWith('data:image/'))}))
   await transaction('readwrite',store=>{
-   if(version===epoch&&allowed(path))return store.put({schema:3,previewLimit:20,path,scanned,partial,current,withOutline,media,needsMedia,needsOutline,signature:signature(),rows},path)
+   if(version===epoch&&allowed(path))return store.put({schema:4,previewLimit:20,path,scanned,partial,current,withOutline,media,needsMedia,needsOutline,signature:signature(),rows},path)
   })
  }
  async function clear(){

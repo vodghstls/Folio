@@ -75,7 +75,23 @@ async function collect(target,settings){
  }
  function scan(){
   const rows=[],seen=new Set()
-  const user='[data-message-author-role="user"],[data-turn="user"],[data-role="user"],[data-author="user"],[data-testid="user-message"],[data-testid="user-message-bubble"],.user-message-bubble,.bg-token-message-surface'
+  const author='[data-message-author-role="user"],[data-turn="user"],[data-role="user"],[data-author="user"],[data-testid="user-message"],[data-testid="user-message-bubble"],.user-message-bubble'
+  const user=author+',.bg-token-message-surface'
+  // Image counts also look like right-aligned message bubbles. Only reject
+  // numeric overlays with media evidence outside confirmed user messages.
+  function galleryCount(node,text){
+   if(!/^[+＋]?\s*\d{1,4}\s*(?:[+＋]|\/\s*\d{1,4})?$/.test(text)||node.closest(author)||node.querySelector(author))return false
+   const gallery='[data-testid*="gallery" i],[data-testid*="carousel" i],[aria-roledescription="carousel"],[data-testid*="image-group" i]'
+   if(node.closest(gallery))return true
+   const media='img,picture,video,canvas,[style*="background-image"]'
+   const icon=!!node.querySelector('svg,[role=img]')
+   for(let el=node,depth=0;el&&depth<5;depth++,el=el.parentElement){
+    if(el.matches('main,body,[role=main]')||el.querySelector(author))break
+    if(el.querySelector(media)&&(depth===0||icon||getComputedStyle(node).position==="absolute"||el.matches('figure')||el.querySelector('[data-message-author-role=assistant],.markdown')))return true
+    if(el.matches(turn))break
+   }
+   return false
+  }
   const turn='[data-testid^="conversation-turn-"],article,section[data-turn],[role="article"]'
   const label=/^(you said|you|你說|你说|您說|您说|使用者|你|用戶|用户|あなた|vous avez dit)\s*[:：]?$/i
   function read(root){
@@ -127,6 +143,7 @@ async function collect(target,settings){
      }
      q=files.join('\n')
     }
+    if(galleryCount(box,q))continue
     if(!q&&!box.querySelector('img,video,canvas'))continue
     seen.add(key)
     rows.push({node:box,attachmentOnly:!q,q:q||'（附件）',id:box.closest('[data-message-id]')?.dataset.messageId||box.querySelector('[data-message-id]')?.dataset.messageId||group?.dataset.testid||''})
@@ -166,7 +183,7 @@ async function collect(target,settings){
     }
     if(!longBubble&&!right&&rect.left+rect.width/2<bounds.left+bounds.width*.57)continue
     const q=prefix||n.innerText?.trim()
-    if(q)rows.push({node:n,q,id:n.closest('[data-message-id]')?.dataset.messageId||''})
+    if(q&&!galleryCount(n,q))rows.push({node:n,q,id:n.closest('[data-message-id]')?.dataset.messageId||''})
    }
 
   }
