@@ -42,6 +42,27 @@ async function load(deep=false,force=false,noCache=false){
    if(result.fault)throw Error(tr(result.fault))
    return result
   }
+  const selection=await run({selection:true}).catch(()=>null)
+  function offerRecovery(){
+   if(!selection?.available)return
+   btn(bar,tr('＋ 補回選取的提問'),async e=>{
+    e.currentTarget.disabled=true
+    try{
+     const picked=await run({selection:true,save:true})
+     if(!picked.available)throw Error(tr('請重新選取提問開頭。'))
+     star=pics=false;query=''
+     await load(false,false,true)
+     const hit=data?.rows.find(r=>r.picked&&r.q.startsWith(picked.prefix))||data?.rows.find(r=>r.q.startsWith(picked.prefix))
+     const link=hit&&list.querySelector('[data-place="'+hit.key+'"]')
+     if(!link)throw Error(tr('請重新選取提問開頭。'))
+     const chapter=link.closest('details')
+     if(chapter)chapter.open=true
+     link.scrollIntoView({block:'center'})
+     link.focus({preventScroll:true})
+     if(o.cache&&!data.partial&&!cached)await directoryCache.write(data).catch(()=>{})
+    }catch(error){note.textContent=error.message}
+   })
+  }
   const address=new URL(tab.url).pathname
   const cached=!deep&&!force&&!noCache&&await directoryCache.read(address).catch(()=>null)
   if(!cached&&!deep)note.textContent=tr('正在讀取對話…')
@@ -51,6 +72,7 @@ async function load(deep=false,force=false,noCache=false){
   async function present(result,background=false){
   const {rows,path,partial,turns,info}=result
   if(!rows.length){
+   offerRecovery()
    note.textContent=turns?tr('頁面有對話區塊，但無法辨識你的訊息（F03）。請重新整理分頁後再試。'):tr('找不到對話區塊（F02）。請確認已開啟有訊息的對話。')
    note.textContent+=' '+info
    return
@@ -71,7 +93,7 @@ async function load(deep=false,force=false,noCache=false){
    if(r.tag.chapter)chapter=r.tag.chapter
    r.group=chapter
   }
-  data={...result,key,tags,run}
+  data={...result,key,tags,run,offerRecovery}
   if(background){render();return}
   view={open:{},closed:{}}
   if(o.remember){
@@ -270,6 +292,7 @@ async function go(arg,place){
 function draw(){
  if(!data)return
  bar.replaceChildren()
+ data.offerRecovery?.()
  if(o.fav)btn(bar,tr('★ 收藏'),()=>{star=!star;draw()},star)
  if(o.images)btn(bar,tr('附圖'),()=>{pics=!pics;draw()},pics)
  if(o.sort)btn(bar,reverse?tr('最新在前'):tr('最早在前'),()=>{reverse=!reverse;draw()})

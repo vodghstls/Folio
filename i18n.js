@@ -1,5 +1,7 @@
 // Traditional Chinese source strings double as stable keys for existing settings.
 const translations = {en: {
+  "＋ 補回選取的提問": "+ Add selected prompt",
+  "請重新選取提問開頭。": "Select the beginning of the prompt again.",
   "語言": "Language",
   "跟隨瀏覽器": "Use browser language",
   "設定": "Settings",

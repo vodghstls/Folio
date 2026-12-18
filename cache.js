@@ -28,7 +28,7 @@ const directoryCache=(()=>{
  async function write(result,version=epoch){
   if(!allowed(result.path)||version!==epoch||!result.rows?.length)return
   const {path,scanned,partial,current,withOutline,media,needsMedia,needsOutline}=result
-  const rows=result.rows.map(({tag,group,key,i,occurrence,...r})=>({...r,thumbs:r.thumbs?.filter(x=>x.startsWith('data:image/'))}))
+  const rows=result.rows.map(({tag,group,key,i,occurrence,picked,...r})=>({...r,thumbs:r.thumbs?.filter(x=>x.startsWith('data:image/'))}))
   await transaction('readwrite',store=>{
    if(version===epoch&&allowed(path))return store.put({previewLimit:20,path,scanned,partial,current,withOutline,media,needsMedia,needsOutline,signature:signature(),rows},path)
   })

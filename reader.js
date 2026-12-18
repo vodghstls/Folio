@@ -52,6 +52,27 @@ async function collect(target,settings){
  try{
  const path=location.pathname
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ const excluded='nav,aside,form,footer,textarea,[contenteditable=true],[hidden],[aria-hidden=true],[data-message-author-role=assistant],[data-role=assistant],[data-turn=assistant],[data-author=assistant],[data-testid*=assistant-message]'
+ const context='[data-message-id],[data-turn],[data-testid^="conversation-turn-"],article'
+ function selected(){
+  const selection=window.getSelection()
+  if(!selection?.rangeCount||selection.isCollapsed)return
+  const range=selection.getRangeAt(0)
+  const el=range.startContainer.nodeType===3?range.startContainer.parentElement:range.startContainer
+  if(!el?.closest('main,[role=main],article,[data-turn]')||el.closest(excluded))return
+  const text=selection.toString().trim()
+  if(Array.from(text.slice(0,40)).length<4)return
+  return {node:el,q:Array.from(text.slice(0,80)).slice(0,20).join('')}
+ }
+ if(target?.selection){
+  const picked=selected()
+  if(target.save&&picked){
+   if(globalThis.folioPicked?.path!==path)globalThis.folioPicked={path,items:[]}
+   const items=globalThis.folioPicked.items
+   if(!items.some(x=>x.node===picked.node&&x.q===picked.q))items.push(picked)
+  }
+  return {available:!!picked,prefix:picked?.q}
+ }
  function scan(){
   const rows=[],seen=new Set()
   const user='[data-message-author-role="user"],[data-turn="user"],[data-role="user"],[data-author="user"],[data-testid="user-message"],[data-testid="user-message-bubble"],.user-message-bubble,.bg-token-message-surface'
@@ -181,6 +202,41 @@ async function collect(target,settings){
     row.promptText=true
    }else if(!rows.some(r=>r.node===node||r.node.contains(node)&&r.q.includes(q))){
     rows.push({node,q,promptText:true,id:row.id?row.id+'#text':''})
+   }
+  }
+  // Look up the text from its disclosure control, independently of file cards.
+  function recover(node,text,manual=false){
+   if(!node||!text)return
+   const prefix=Array.from(text.trim().slice(0,80)).slice(0,20).join('')
+   const q=prefix+'…'
+   const owner=node.closest(context)
+   const prior=rows.find(r=>r.node.contains(node)||node.contains(r.node))
+   if(prior&&prior.q.startsWith(prefix))return
+   if(prior&&!/\.pdf/i.test(prior.q)&&!manual&&prior.shortened)return
+   const id=owner?.dataset.messageId||owner?.dataset.testid||''
+   const value={node,q,shortened:true,promptText:true,id:id?id+'#prompt':''}
+   if(prior&&!/\.pdf/i.test(prior.q))Object.assign(prior,value,{id:prior.id||value.id})
+   else rows.push(value)
+  }
+  const toggle=/^(顯示較多|顯示更多|顯示較少|收合|展开|收起|显示更多|show more|show less|read more|collapse)$/i
+  for(const button of document.querySelectorAll('main button, main [role=button],article button,[data-turn] button')){
+   if(!toggle.test((button.textContent||button.getAttribute('aria-label')||'').trim())||button.closest(excluded))continue
+   for(let n=button.parentElement;n&&!n.matches('main,body,[role=main]');n=n.parentElement){
+    if(n.querySelector('[data-message-author-role=assistant],[data-turn=assistant],article')||n.closest('.markdown:not([data-message-author-role=user] .markdown)'))break
+    const copy=n.cloneNode(true)
+    copy.querySelectorAll('button,[role=button],.sr-only,[data-testid*=attachment],[data-file-id],svg,[hidden],[aria-hidden=true]').forEach(x=>x.remove())
+    const text=copy.textContent.trim()
+    if(text.length>=20){recover(n,text);break}
+    if(n.matches(context))break
+   }
+  }
+  if(globalThis.folioPicked?.path===path){
+   for(const item of globalThis.folioPicked.items){
+    if(item.node.isConnected&&item.node.textContent.includes(item.q)){
+     recover(item.node,item.q,true)
+     const hit=rows.find(r=>r.node.contains(item.node)&&r.q.startsWith(item.q))
+     if(hit)hit.picked=true
+    }
    }
   }
   // Several surfaces can share one message ID. Keep the prompt during a full scan.
@@ -638,11 +694,12 @@ async function collect(target,settings){
   const outline=opts.outline?parts(row).map(({title,index,y})=>({title,index,y})):[]
   const imgs=pictures(node)
   const time=opts.time&&(node.closest('[data-turn],article')||node).querySelector('time,[data-timestamp]')
-  return {q,id,shortened:row.shortened,attachmentOnly:row.attachmentOnly,...(row.promptText?{pdfOnly:false,pdfCaption:row.q}:pdfInfo(row)),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
+  return {q,id,picked:row.picked,shortened:row.shortened,attachmentOnly:row.attachmentOnly,...(row.promptText?{pdfOnly:false,pdfCaption:row.q}:pdfInfo(row)),outline,y:at(node),extent:max(),pic:!!imgs.length,thumbs:imgs.slice(0,6).map(preview).filter(Boolean),time:time?.dateTime||time?.dataset?.timestamp||time?.textContent||''}
  }
  function turnSelector(){return 'article,[data-turn],[data-message-author-role],[data-testid^="conversation-turn-"]'}
  }catch(e){
   if(target?.part)return false
+  if(target?.selection)return {available:false}
   if(target?.expand)return {fault:'A3 · '+e.name+' '+e.message.slice(0,80)}
   const nodes=Array.from(document.querySelectorAll('[data-message-author-role="user"],.user-message-bubble,[data-turn="user"]')).filter(n=>!n.parentElement?.closest('[data-message-author-role="user"],.user-message-bubble,[data-turn="user"]'))
   const rows=nodes.map(node=>{const prefix=previewText(node),q=prefix||node.textContent.trim()||'（附件）';return {q,id:'',shortened:!!prefix,attachmentOnly:q==='（附件）',...(prefix?{pdfOnly:false}:pdfInfo({node,q}))}})
